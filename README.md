@@ -24,6 +24,14 @@ docker run --rm -v "$(pwd)":/opt -w /opt laravelsail/php83-composer:latest compo
 
 App: http://localhost/app · Admin: http://localhost/admin · Mailpit: http://localhost:8025
 
+## Try it in GitHub Codespaces
+
+On GitHub: **Code → Codespaces → Create codespace on main**. The first start takes a few minutes: it installs the dependencies, builds the assets and fills MySQL with demo data. The app then opens on port 8000 (`/app` for customers, `/admin` for staff). To share the link, set the port's visibility to *Public* in the **Ports** tab.
+
+Demo accounts (password `password`): `admin@booking.test`, `instructor@booking.test`, `customer@booking.test`.
+
+In the codespace, emails and SMS are written to `storage/logs/laravel.log`, and two-step verification is off. Both are demo settings in `.devcontainer/docker-compose.yml`, never for production.
+
 ## Production
 
 See [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) (Greek): server setup, queue worker, scheduler, zero-downtime deploys with Deployer, backups, monitoring.
