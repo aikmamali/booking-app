@@ -6,6 +6,7 @@ namespace Database\Seeders;
 
 use App\Modules\Billing\Enums\PaymentMethod;
 use App\Modules\Booking\Actions\BookSession;
+use App\Modules\Booking\Actions\SaveSeason;
 use App\Modules\Booking\Data\BookingRequest;
 use App\Modules\Booking\Exceptions\BookingRejected;
 use App\Modules\Catalog\Models\Service;
@@ -33,8 +34,10 @@ final class DatabaseSeeder extends Seeder
         User::factory()->admin()->create([
             'first_name' => 'Διαχειριστής', 'last_name' => 'Demo', 'email' => 'admin@booking.test', 'phone' => null,
         ]);
-        /** @var list<int> $instructorIds */
-        $instructorIds = User::factory()->instructor()->count(2)->create()->modelKeys();
+        $instructorIds = [
+            User::factory()->instructor()->create(['first_name' => 'Εκπαιδευτής', 'last_name' => 'Demo', 'email' => 'instructor@booking.test'])->id,
+            User::factory()->instructor()->create()->id,
+        ];
         User::factory()->customer()->create(['first_name' => 'Πελάτης', 'last_name' => 'Demo', 'email' => 'customer@booking.test']);
         User::factory()->customer()->count(19)->create();
 
@@ -62,6 +65,9 @@ final class DatabaseSeeder extends Seeder
         $generateSessions->handle();
 
         $this->packagesAndSales(array_map(fn (Service $s): int => $s->id, $services));
+
+        // A season running now, so fixed seats can be tried (FS-01).
+        app(SaveSeason::class)->handle('Demo', now()->startOfMonth()->toDateString(), now()->addMonths(4)->endOfMonth()->toDateString());
     }
 
     /**

@@ -67,6 +67,9 @@ return [
     |
     */
 
+    // Proxies in front of the app that terminate HTTPS (e.g. Codespaces): "*" or a list.
+    'trusted_proxies' => env('TRUSTED_PROXIES'),
+
     'timezone' => 'UTC',
 
     /*
