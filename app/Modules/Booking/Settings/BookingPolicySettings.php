@@ -65,6 +65,9 @@ final class BookingPolicySettings extends Settings
      */
     public bool $checkin_required;
 
+    /** CI-02: check-in at the door opens this many minutes before the start. */
+    public int $checkin_opens_minutes_before;
+
     /** @var list<int> */
     public array $reminder_hours_before;
 

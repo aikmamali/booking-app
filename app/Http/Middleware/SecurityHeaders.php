@@ -32,7 +32,8 @@ final class SecurityHeaders
         $headers->set('X-Frame-Options', 'DENY');
         $headers->set('X-Content-Type-Options', 'nosniff');
         $headers->set('Referrer-Policy', 'strict-origin-when-cross-origin');
-        $headers->set('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+        // The door check-in page (CI-02) scans cards with the camera; only this origin may use it.
+        $headers->set('Permissions-Policy', 'camera=(self), microphone=(), geolocation=()');
 
         if (! file_exists(public_path('hot'))) {
             // The Vite dev server serves assets from another origin; skip CSP while it runs.
