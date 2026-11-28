@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Membership\Contracts;
 
+use App\Modules\Membership\Enums\MembershipStatus;
 use App\Modules\Membership\Models\Membership;
 
 /**
@@ -23,6 +24,22 @@ final readonly class MembershipSummaries
             endsOn: $membership->ends_on,
             balance: $this->ledger->balance($membership->id),
         );
+    }
+
+    /**
+     * The customer's active memberships valid today, ending soonest first (CI-02).
+     *
+     * @return list<MembershipSummary>
+     */
+    public function activeFor(int $userId, string $today, string $locale): array
+    {
+        return array_values(Membership::query()->where('user_id', $userId)
+            ->where('status', MembershipStatus::Active)
+            ->whereDate('starts_on', '<=', $today)->whereDate('ends_on', '>=', $today)
+            ->orderBy('ends_on')->pluck('id')
+            ->map(fn (mixed $id): ?MembershipSummary => $this->find((int) $id, $locale))
+            ->filter()
+            ->all());
     }
 
     public function ownerOf(int $membershipId): ?int
