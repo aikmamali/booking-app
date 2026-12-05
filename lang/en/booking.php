@@ -87,6 +87,14 @@ return [
         'cancel_until' => 'You can cancel with a credit refund until :time.',
         'remind' => 'Send me a reminder before the class',
         'confirm' => 'Confirm',
+        'progress' => 'Booking steps',
+        'current_step' => 'current step',
+        'steps' => [
+            'service' => 'Class',
+            'day' => 'Day',
+            'time' => 'Time',
+            'confirm' => 'Confirm',
+        ],
     ],
     'mine' => [
         'nav' => 'Bookings',

@@ -62,7 +62,7 @@ final readonly class Availability
     }
 
     /**
-     * @return list<array{public_id: string, date: string, time: string, free: int, capacity: int, state: string, mine: bool, waiting: int, my_position: ?int, waitlist_open: bool}>
+     * @return list<array{public_id: string, date: string, time: string, free: int, capacity: int, instructor: string, state: string, mine: bool, waiting: int, my_position: ?int, waitlist_open: bool}>
      */
     public function day(Service $service, string $date, ?int $userId = null): array
     {
@@ -72,11 +72,12 @@ final readonly class Availability
     }
 
     /**
-     * @return list<array{public_id: string, date: string, time: string, free: int, capacity: int, state: string, mine: bool, waiting: int, my_position: ?int, waitlist_open: bool}>
+     * @return list<array{public_id: string, date: string, time: string, free: int, capacity: int, instructor: string, state: string, mine: bool, waiting: int, my_position: ?int, waitlist_open: bool}>
      */
     private function slotsBetween(Service $service, CarbonImmutable $fromDate, CarbonImmutable $toDate, ?int $userId = null): array
     {
         $sessions = ClassSession::query()
+            ->with('instructor')
             ->where('service_id', $service->id)
             ->where('starts_at', '>=', $this->time->toUtc($fromDate->format('Y-m-d'), '00:00'))
             ->where('starts_at', '<', $this->time->toUtc($toDate->format('Y-m-d'), '00:00'))
@@ -95,6 +96,7 @@ final readonly class Availability
             'time' => $this->time->toLocal($s->starts_at)->format('H:i'),
             'free' => max(0, $s->capacity - ($taken[$s->id] ?? 0)),
             'capacity' => $s->capacity,
+            'instructor' => $s->instructor->fullName(),
             'state' => $this->state($s, $taken[$s->id] ?? 0, $policy),
             'mine' => in_array($s->id, $mine, true),
             'waiting' => $queues[$s->id]['size'] ?? 0,

@@ -1,51 +1,62 @@
-@php use App\Modules\Booking\Livewire\MyBookings as M; @endphp
-<section class="space-y-4">
-    <div class="flex flex-wrap items-center justify-between gap-2">
-        <h1 class="text-2xl font-semibold">{{ __('booking.mine.title') }}</h1>
+@php
+    use App\Modules\Booking\Livewire\MyBookings as M;
+    use App\Modules\Booking\Enums\BookingStatus;
+    use App\Modules\Booking\Enums\WaitlistStatus;
+    $time = app(\App\Shared\BusinessTime::class);
+    $badge = fn (BookingStatus $s): string => match ($s) {
+        BookingStatus::Confirmed => 'badge-brand',
+        BookingStatus::Attended => 'badge-green',
+        BookingStatus::PendingCredits, BookingStatus::PendingPayment => 'badge-gold',
+        BookingStatus::Cancelled, BookingStatus::Expired, BookingStatus::NoShow => 'badge-gray',
+    };
+@endphp
+<section class="space-y-5">
+    <div class="flex flex-wrap items-center justify-between gap-3">
+        <h1 class="page-title">{{ __('booking.mine.title') }}</h1>
         <div class="flex flex-wrap gap-2">
-            <a href="{{ route('app.fixed-seats') }}" class="rounded-md border border-teal-700 px-4 py-2 text-sm font-semibold text-teal-800">{{ __('booking.fixed_seats.mine_title') }}</a>
-            <a href="{{ route('app.book') }}" class="rounded-md bg-teal-700 px-4 py-2 text-sm font-semibold text-white">{{ __('booking.book.title') }}</a>
+            <a href="{{ route('app.fixed-seats') }}" class="btn-secondary"><x-svg-icon name="bookmark" />{{ __('booking.fixed_seats.mine_title') }}</a>
+            <a href="{{ route('app.book') }}" class="btn-primary"><x-svg-icon name="plus-circle" />{{ __('booking.book.title') }}</a>
         </div>
     </div>
     <x-status />
 
-    <div role="tablist" class="flex gap-1 overflow-x-auto border-b border-gray-200 text-sm">
+    <div role="tablist" class="segmented">
         @foreach (M::VIEWS as $tab)
-            <button type="button" role="tab" aria-selected="{{ $view === $tab ? 'true' : 'false' }}" wire:click="show('{{ $tab }}')"
-                @class(['whitespace-nowrap px-3 py-2', 'border-b-2 border-teal-700 font-semibold text-teal-800' => $view === $tab, 'text-gray-600' => $view !== $tab])>
+            <button type="button" role="tab" aria-selected="{{ $view === $tab ? 'true' : 'false' }}" wire:click="show('{{ $tab }}')" class="segmented-item">
                 {{ __('booking.mine.views.'.$tab) }}
             </button>
         @endforeach
     </div>
 
     @if ($from !== null)
-        <div class="flex items-center justify-between text-sm">
-            <button type="button" wire:click="move(-1)" class="rounded-md border px-3 py-1" aria-label="{{ __('booking.mine.previous') }}">‹</button>
-            <span class="font-medium">{{ $from->format('d/m') }} – {{ $to->format('d/m/Y') }}</span>
-            <button type="button" wire:click="move(1)" class="rounded-md border px-3 py-1" aria-label="{{ __('booking.mine.next') }}">›</button>
+        <div class="flex items-center justify-between">
+            <button type="button" wire:click="move(-1)" class="btn-icon" aria-label="{{ __('booking.mine.previous') }}"><x-svg-icon name="chevron-left" /></button>
+            <span class="font-bold">{{ $from->format('d/m') }} – {{ $to->format('d/m/Y') }}</span>
+            <button type="button" wire:click="move(1)" class="btn-icon" aria-label="{{ __('booking.mine.next') }}"><x-svg-icon name="chevron-right" /></button>
         </div>
     @endif
 
     @if ($waitlist->isNotEmpty())
-        <div class="rounded-md border border-amber-200 bg-amber-50 p-3">
-            <h2 class="mb-2 text-sm font-semibold">{{ __('booking.waitlist.title') }}</h2>
-            <ul class="space-y-2 text-sm">
+        <div class="card ring-gold-300">
+            <h2 class="mb-3 flex items-center gap-2 font-bold"><x-svg-icon name="users" class="text-gold-600" />{{ __('booking.waitlist.title') }}</h2>
+            <ul class="divide-y divide-slate-100 text-sm">
                 @foreach ($waitlist as $entry)
-                    <li class="flex flex-wrap items-center justify-between gap-2">
+                    <li class="flex flex-wrap items-center justify-between gap-3 py-3">
                         <span>
-                            {{ app(\App\Shared\BusinessTime::class)->toLocal($entry->session->starts_at)->format('d/m H:i') }} · {{ $entry->session->service->name }}
-                            —
-                            @if ($entry->status === \App\Modules\Booking\Enums\WaitlistStatus::Offered)
-                                <strong>{{ __('booking.waitlist.offer_until', ['time' => app(\App\Shared\BusinessTime::class)->toLocal($entry->offered_until)->format('H:i')]) }}</strong>
-                            @else
-                                {{ __('booking.waitlist.your_position', ['position' => $entry->position()]) }}
-                            @endif
+                            <span class="font-bold">{{ $time->toLocal($entry->session->starts_at)->format('d/m H:i') }}</span> · {{ $entry->session->service->name }}
+                            <span class="mt-1 block">
+                                @if ($entry->status === WaitlistStatus::Offered)
+                                    <span class="badge-gold">{{ __('booking.waitlist.offer_until', ['time' => $time->toLocal($entry->offered_until)->format('H:i')]) }}</span>
+                                @else
+                                    <span class="badge-gray">{{ __('booking.waitlist.your_position', ['position' => $entry->position()]) }}</span>
+                                @endif
+                            </span>
                         </span>
                         <span class="flex gap-2">
-                            @if ($entry->status === \App\Modules\Booking\Enums\WaitlistStatus::Offered)
-                                <button type="button" wire:click="acceptOffer('{{ $entry->public_id }}')" class="rounded-md bg-teal-700 px-3 py-1 font-semibold text-white">{{ __('booking.waitlist.accept') }}</button>
+                            @if ($entry->status === WaitlistStatus::Offered)
+                                <button type="button" wire:click="acceptOffer('{{ $entry->public_id }}')" class="btn-primary">{{ __('booking.waitlist.accept') }}</button>
                             @endif
-                            <button type="button" wire:click="leaveWaitlist('{{ $entry->public_id }}')" class="underline">{{ __('booking.waitlist.leave') }}</button>
+                            <button type="button" wire:click="leaveWaitlist('{{ $entry->public_id }}')" class="btn-ghost">{{ __('booking.waitlist.leave') }}</button>
                         </span>
                     </li>
                 @endforeach
@@ -54,23 +65,32 @@
     @endif
 
     @forelse ($groups as $day => $bookings)
+        @php($d = \Carbon\CarbonImmutable::parse($day)->locale(app()->getLocale()))
         <div>
-            <h2 class="mb-2 text-sm font-semibold text-gray-700">{{ ucfirst(\Carbon\CarbonImmutable::parse($day)->locale(app()->getLocale())->translatedFormat('l d/m/Y')) }}</h2>
+            <h2 class="mb-2 text-sm font-bold text-slate-500">{{ ucfirst($d->translatedFormat('l d F')) }}</h2>
             <ul class="space-y-2">
                 @foreach ($bookings as $booking)
                     <li>
-                        <a href="{{ route('app.bookings.show', $booking->public_id) }}" class="flex items-center justify-between rounded-md border border-gray-200 p-3 hover:border-teal-600">
-                            <span>
-                                <span class="font-semibold">{{ app(\App\Shared\BusinessTime::class)->toLocal($booking->session->starts_at)->format('H:i') }}</span>
-                                <span class="ml-2">{{ $booking->session->service->name }}</span>
+                        <a href="{{ route('app.bookings.show', $booking->public_id) }}" class="card-link flex items-center gap-4 p-3 sm:p-4">
+                            <span class="flex w-14 shrink-0 flex-col items-center rounded-xl bg-brand-50 py-1.5 text-brand-700">
+                                <span class="text-[11px] font-bold uppercase">{{ $d->translatedFormat('D') }}</span>
+                                <span class="text-lg leading-tight font-extrabold">{{ $d->format('d') }}</span>
                             </span>
-                            <span class="rounded-full bg-gray-100 px-2 py-0.5 text-xs">{{ $booking->status->label() }}</span>
+                            <span class="min-w-0 flex-1">
+                                <span class="block truncate font-bold">{{ $booking->session->service->name }}</span>
+                                <span class="flex items-center gap-1 text-sm text-slate-600"><x-svg-icon name="clock" class="size-4" />{{ $time->toLocal($booking->session->starts_at)->format('H:i') }}</span>
+                            </span>
+                            <span class="{{ $badge($booking->status) }}">{{ $booking->status->label() }}</span>
                         </a>
                     </li>
                 @endforeach
             </ul>
         </div>
     @empty
-        <p class="text-gray-700">{{ __('booking.mine.empty') }}</p>
+        <div class="card flex flex-col items-center gap-3 py-10 text-center">
+            <span class="flex size-12 items-center justify-center rounded-2xl bg-brand-50 text-brand-600"><x-svg-icon name="calendar" class="size-6" /></span>
+            <p class="font-semibold text-slate-700">{{ __('booking.mine.empty') }}</p>
+            <a href="{{ route('app.book') }}" class="btn-primary">{{ __('booking.book.title') }}</a>
+        </div>
     @endforelse
 </section>
