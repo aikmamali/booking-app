@@ -22,7 +22,7 @@ final class InitialsAvatarProvider implements AvatarProvider
             ->filter()->take(2)->map(fn (string $part): string => mb_substr($part, 0, 1))->implode(''));
 
         $svg = '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">'
-            .'<rect width="64" height="64" fill="#0f766e"/>'
+            .'<rect width="64" height="64" fill="#2350C1"/>'
             .'<text x="50%" y="50%" dy=".35em" text-anchor="middle" fill="#fff" font-family="system-ui,sans-serif" font-size="26">'
             .htmlspecialchars($initials, ENT_XML1).'</text></svg>';
 

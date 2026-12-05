@@ -5,7 +5,175 @@
 @source '../**/*.blade.php';
 @source '../**/*.js';
 
+/*
+ * Pump It Up design tokens. Brand blue and gold come from the logo (#2350C1, #DDB905).
+ * Gold is an accent for fills with dark text only: on white it fails contrast.
+ */
 @theme {
-    --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
-        'Segoe UI Symbol', 'Noto Color Emoji';
+    --font-sans: 'Manrope', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+
+    --color-brand-50: #eef3fd;
+    --color-brand-100: #d9e4fa;
+    --color-brand-200: #b6caf4;
+    --color-brand-300: #87a6ec;
+    --color-brand-400: #5a80e0;
+    --color-brand-500: #3a63d3;
+    --color-brand-600: #2350c1;
+    --color-brand-700: #1d41a0;
+    --color-brand-800: #1b3782;
+    --color-brand-900: #1a3068;
+    --color-brand-950: #111d40;
+
+    --color-gold-50: #fdf9e3;
+    --color-gold-100: #faf0b8;
+    --color-gold-200: #f5e27a;
+    --color-gold-300: #eccd36;
+    --color-gold-400: #ddb905;
+    --color-gold-500: #c29f03;
+    --color-gold-600: #9a7b02;
+    --color-gold-700: #725a05;
+
+    --color-ink: #0f172a;
+    --color-canvas: #f5f7fb;
+
+    --shadow-card: 0 1px 2px rgb(15 23 42 / 0.04), 0 4px 16px -4px rgb(15 23 42 / 0.08);
+    --shadow-lift: 0 8px 24px -8px rgb(35 80 193 / 0.35);
+}
+
+@layer base {
+    html {
+        -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+        @apply bg-canvas text-ink;
+        font-feature-settings: 'ss01', 'cv11';
+    }
+
+    :focus-visible {
+        @apply outline-2 outline-offset-2 outline-brand-600;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        *, *::before, *::after {
+            animation-duration: 0.01ms !important;
+            transition-duration: 0.01ms !important;
+        }
+    }
+}
+
+@utility page-title {
+    @apply text-2xl font-extrabold tracking-tight text-ink sm:text-3xl;
+}
+
+@utility section-title {
+    @apply text-base font-bold text-ink;
+}
+
+@utility eyebrow {
+    @apply text-xs font-bold tracking-wider text-brand-600 uppercase;
+}
+
+@utility card {
+    @apply rounded-2xl bg-white p-4 shadow-card ring-1 ring-slate-900/5 sm:p-5;
+}
+
+@utility card-link {
+    @apply card block transition hover:-translate-y-0.5 hover:shadow-lift hover:ring-brand-200;
+}
+
+@utility btn {
+    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold transition select-none disabled:cursor-not-allowed disabled:opacity-50;
+}
+
+@utility btn-primary {
+    @apply btn bg-brand-600 text-white shadow-lift hover:bg-brand-700 active:bg-brand-800;
+}
+
+@utility btn-accent {
+    @apply btn bg-gold-400 text-brand-950 hover:bg-gold-300;
+}
+
+@utility btn-secondary {
+    @apply btn bg-white text-brand-700 ring-1 ring-brand-200 hover:bg-brand-50;
+}
+
+@utility btn-ghost {
+    @apply btn text-slate-600 hover:bg-slate-100 hover:text-ink;
+}
+
+@utility btn-danger {
+    @apply btn bg-white text-red-700 ring-1 ring-red-200 hover:bg-red-50;
+}
+
+@utility btn-icon {
+    @apply inline-flex size-11 items-center justify-center rounded-xl bg-white text-slate-600 ring-1 ring-slate-200 transition hover:text-brand-700;
+}
+
+@utility input {
+    @apply mt-1.5 block w-full rounded-xl border-0 bg-white px-3.5 py-2.5 text-ink ring-1 ring-slate-300 transition placeholder:text-slate-400 focus:ring-2 focus:ring-brand-600 focus:outline-none;
+
+    &[aria-invalid='true'] {
+        @apply ring-2 ring-red-500;
+    }
+}
+
+@utility label {
+    @apply block text-sm font-semibold text-slate-700;
+}
+
+@utility badge {
+    @apply inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-bold whitespace-nowrap;
+}
+
+@utility badge-brand {
+    @apply badge bg-brand-50 text-brand-700;
+}
+
+@utility badge-gold {
+    @apply badge bg-gold-100 text-gold-700;
+}
+
+@utility badge-green {
+    @apply badge bg-emerald-50 text-emerald-700;
+}
+
+@utility badge-gray {
+    @apply badge bg-slate-100 text-slate-600;
+}
+
+@utility badge-red {
+    @apply badge bg-red-50 text-red-700;
+}
+
+@utility alert {
+    @apply flex gap-3 rounded-xl p-3.5 text-sm;
+}
+
+@utility alert-info {
+    @apply alert bg-brand-50 text-brand-900;
+}
+
+@utility alert-warning {
+    @apply alert bg-gold-50 text-gold-700 ring-1 ring-gold-200;
+}
+
+@utility alert-error {
+    @apply alert bg-red-50 text-red-800;
+}
+
+@utility segmented {
+    @apply flex gap-1 overflow-x-auto rounded-xl bg-slate-200/60 p-1 text-sm;
+}
+
+@utility segmented-item {
+    @apply flex-1 rounded-lg px-3 py-2 font-semibold whitespace-nowrap text-slate-600 transition;
+
+    &[aria-selected='true'] {
+        @apply bg-white text-brand-700 shadow-sm;
+    }
+}
+
+@utility hero {
+    background: radial-gradient(120% 140% at 100% 0%, #3a63d3 0%, #2350c1 45%, #1a3068 100%);
 }

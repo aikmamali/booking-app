@@ -2,5 +2,8 @@
 
 @php($text = $message ?? session('status'))
 @if ($text)
-    <p role="status" class="mb-4 rounded-md border border-teal-200 bg-teal-50 px-3 py-2 text-sm text-teal-900">{{ $text }}</p>
+    <div role="status" class="alert-info mb-4">
+        <x-svg-icon name="check-circle" class="size-5 shrink-0 text-brand-600" />
+        <p>{{ $text }}</p>
+    </div>
 @endif

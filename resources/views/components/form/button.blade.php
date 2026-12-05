@@ -1,12 +1,7 @@
 @props(['variant' => 'primary'])
 
-@php
-    $classes = $variant === 'danger'
-        ? 'bg-red-700 hover:bg-red-800 focus:ring-red-700'
-        : 'bg-teal-700 hover:bg-teal-800 focus:ring-teal-700';
-@endphp
-
-<button {{ $attributes->merge(['type' => 'submit', 'class' => "inline-flex w-full justify-center rounded-md px-4 py-2 font-semibold text-white focus:outline-none focus:ring-2 focus:ring-offset-2 disabled:opacity-60 sm:w-auto $classes"]) }}
+<button {{ $attributes->merge(['type' => 'submit', 'class' => ($variant === 'danger' ? 'btn-danger' : 'btn-primary').' w-full sm:w-auto']) }}
     wire:loading.attr="disabled">
+    <svg wire:loading class="size-4 animate-spin" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-opacity=".25" stroke-width="3"/><path d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>
     {{ $slot }}
 </button>

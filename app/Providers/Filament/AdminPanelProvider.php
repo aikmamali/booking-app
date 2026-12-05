@@ -42,8 +42,14 @@ final class AdminPanelProvider extends PanelProvider
             ->databaseNotifications()
             ->defaultAvatarProvider(InitialsAvatarProvider::class)
             ->brandName(fn (): string => __('app.name'))
+            // Pump It Up identity: logo blue for actions, its gold for warnings.
+            ->brandLogo(fn (): string => asset('images/logo.svg'))
+            ->brandLogoHeight('2.75rem')
+            ->favicon(asset('icons/favicon-32.png'))
+            ->font('Manrope')
             ->colors([
-                'primary' => Color::Teal,
+                'primary' => Color::hex('#2350C1'),
+                'warning' => Color::hex('#DDB905'),
             ])
             ->pages([
                 Dashboard::class,

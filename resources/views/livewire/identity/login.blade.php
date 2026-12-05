@@ -1,14 +1,15 @@
-<section class="mx-auto max-w-md">
-    <h1 class="mb-6 text-2xl font-semibold">{{ __('identity.login.title') }}</h1>
+<x-auth-card :title="__('identity.login.title')" :subtitle="__('app.auth.login_subtitle')">
     <x-status />
     <form wire:submit="login" class="space-y-4" novalidate>
         <x-form.input name="email" type="email" :label="__('identity.fields.email')" autocomplete="email" required />
         <x-form.input name="password" type="password" :label="__('identity.fields.password')" autocomplete="current-password" required />
-        <x-form.checkbox name="remember">{{ __('identity.login.remember') }}</x-form.checkbox>
-        <x-form.button>{{ __('identity.login.submit') }}</x-form.button>
+        <div class="flex items-center justify-between gap-3">
+            <x-form.checkbox name="remember">{{ __('identity.login.remember') }}</x-form.checkbox>
+            <a href="{{ route('app.password.request') }}" class="text-sm font-semibold text-brand-600 hover:text-brand-700">{{ __('identity.forgot.link') }}</a>
+        </div>
+        <x-form.button class="w-full! py-3 text-base">{{ __('identity.login.submit') }}</x-form.button>
     </form>
-    <div class="mt-6 space-y-2 text-sm">
-        <p><a href="{{ route('app.password.request') }}" class="underline">{{ __('identity.forgot.link') }}</a></p>
-        <p>{{ __('identity.login.no_account') }} <a href="{{ route('app.register') }}" class="underline">{{ __('identity.register.title') }}</a></p>
-    </div>
-</section>
+    <x-slot:footer>
+        <p>{{ __('identity.login.no_account') }} <a href="{{ route('app.register') }}" class="font-bold text-brand-600 hover:text-brand-700">{{ __('identity.register.title') }}</a></p>
+    </x-slot:footer>
+</x-auth-card>

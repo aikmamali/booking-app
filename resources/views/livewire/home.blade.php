@@ -1,36 +1,104 @@
+@php
+    use App\View\Format;
+    $time = app(\App\Shared\BusinessTime::class);
+    $locale = app()->getLocale();
+    $next = $upcoming[0] ?? null;
+    $later = array_slice($upcoming, 1);
+@endphp
 <section class="space-y-6">
-    <div>
-        <h1 class="text-2xl font-semibold">{{ __('app.home.heading') }}, {{ auth()->user()?->first_name }}</h1>
-        <p class="mt-2 text-gray-600">{{ __('app.home.intro') }}</p>
-    </div>
     <x-status />
 
+    {{-- Hero: greeting, credits and the two everyday actions. --}}
+    <div class="hero relative overflow-hidden rounded-3xl p-6 text-white shadow-lift sm:p-8">
+        <img src="/images/mark.svg" alt="" class="pointer-events-none absolute -right-6 -bottom-10 h-56 w-auto rotate-12 opacity-20 sm:h-64">
+        <p class="text-sm font-bold text-gold-300">{{ __('app.tagline') }}</p>
+        <h1 class="mt-1 text-3xl font-extrabold tracking-tight">{{ __('app.home.heading') }}, {{ auth()->user()?->first_name }}</h1>
+
+        <div class="mt-6 flex flex-wrap items-end gap-x-8 gap-y-4">
+            <div>
+                <p class="text-sm text-brand-100">{{ __('app.home.credits') }}</p>
+                <p class="text-5xl leading-none font-extrabold tabular-nums">{{ Format::credits($credits) }}</p>
+                @if ($nextExpiry)
+                    <p class="mt-2 text-sm text-brand-100">{{ __('app.home.valid_until', ['date' => Format::date($nextExpiry)]) }}</p>
+                @else
+                    <p class="mt-2 text-sm text-brand-100">{{ __('app.home.no_membership') }}</p>
+                @endif
+            </div>
+        </div>
+
+        <div class="mt-6 flex flex-wrap gap-3">
+            <a href="{{ route('app.book') }}" class="btn-accent">
+                <x-svg-icon name="plus-circle" />{{ __('booking.book.title') }}
+            </a>
+            <a href="{{ route('app.card') }}" class="btn bg-white/15 text-white ring-1 ring-white/30 hover:bg-white/25">
+                <x-svg-icon name="qr" />{{ __('identity.card.title') }}
+            </a>
+        </div>
+    </div>
+
+    {{-- Next class. --}}
+    <div>
+        <div class="mb-3 flex items-center justify-between">
+            <h2 class="section-title">{{ __('booking.mine.next') }}</h2>
+            <a href="{{ route('app.bookings') }}" class="text-sm font-semibold text-brand-600 hover:text-brand-700">{{ __('app.home.all_bookings') }}</a>
+        </div>
+
+        @if ($next)
+            @php($at = $time->toLocal($next->startsAt)->locale($locale))
+            <a href="{{ route('app.bookings.show', $next->publicId) }}" class="card-link flex items-center gap-4">
+                <div class="flex w-16 shrink-0 flex-col items-center rounded-2xl bg-brand-600 py-2 text-white">
+                    <span class="text-xs font-bold uppercase">{{ $at->translatedFormat('D') }}</span>
+                    <span class="text-2xl leading-tight font-extrabold">{{ $at->format('d') }}</span>
+                    <span class="text-xs">{{ $at->translatedFormat('M') }}</span>
+                </div>
+                <div class="min-w-0 flex-1">
+                    <p class="truncate text-lg font-bold">{{ $next->serviceName }}</p>
+                    <p class="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-slate-600">
+                        <span class="inline-flex items-center gap-1"><x-svg-icon name="clock" class="size-4" />{{ $at->format('H:i') }}</span>
+                        <span class="inline-flex items-center gap-1"><x-svg-icon name="user" class="size-4" />{{ $next->instructorName }}</span>
+                    </p>
+                </div>
+                <x-svg-icon name="chevron-right" class="size-5 shrink-0 text-slate-400" />
+            </a>
+
+            @if ($later !== [])
+                <ul class="mt-3 space-y-2">
+                    @foreach ($later as $booking)
+                        @php($at = $time->toLocal($booking->startsAt)->locale($locale))
+                        <li>
+                            <a href="{{ route('app.bookings.show', $booking->publicId) }}" class="flex items-center justify-between rounded-xl bg-white px-4 py-3 text-sm ring-1 ring-slate-200 transition hover:ring-brand-300">
+                                <span><span class="font-bold">{{ ucfirst($at->translatedFormat('D d/m')) }} · {{ $at->format('H:i') }}</span> <span class="text-slate-600">{{ $booking->serviceName }}</span></span>
+                                <x-svg-icon name="chevron-right" class="size-4 text-slate-400" />
+                            </a>
+                        </li>
+                    @endforeach
+                </ul>
+            @endif
+        @else
+            <div class="card flex flex-col items-center gap-3 py-8 text-center">
+                <span class="flex size-12 items-center justify-center rounded-2xl bg-gold-100 text-gold-700"><x-svg-icon name="bolt" class="size-6" /></span>
+                <p class="font-semibold">{{ __('booking.mine.none_upcoming') }}</p>
+                <a href="{{ route('app.book') }}" class="btn-primary">{{ __('booking.book.title') }}</a>
+            </div>
+        @endif
+    </div>
+
     @if ($announcements !== [])
-        <div aria-label="{{ __('communication.announcements.title') }}" role="region" class="-mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-2">
-            @foreach ($announcements as $announcement)
-                <article class="w-72 shrink-0 snap-start overflow-hidden rounded-md border border-gray-200 bg-white">
-                    @if ($announcement['image_url'])
-                        <img src="{{ $announcement['image_url'] }}" alt="" class="h-32 w-full object-cover">
-                    @endif
-                    <div class="p-3">
-                        <h2 class="font-semibold">{{ $announcement['title'] }}</h2>
-                        @if ($announcement['body'])<p class="mt-1 text-sm text-gray-700">{{ $announcement['body'] }}</p>@endif
-                    </div>
-                </article>
-            @endforeach
+        <div>
+            <h2 class="section-title mb-3">{{ __('communication.announcements.title') }}</h2>
+            <div aria-label="{{ __('communication.announcements.title') }}" role="region" class="-mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-2">
+                @foreach ($announcements as $announcement)
+                    <article class="w-72 shrink-0 snap-start overflow-hidden rounded-2xl bg-white shadow-card ring-1 ring-slate-900/5">
+                        @if ($announcement['image_url'])
+                            <img src="{{ $announcement['image_url'] }}" alt="" class="h-36 w-full object-cover">
+                        @endif
+                        <div class="p-4">
+                            <h3 class="font-bold">{{ $announcement['title'] }}</h3>
+                            @if ($announcement['body'])<p class="mt-1 text-sm text-slate-600">{{ $announcement['body'] }}</p>@endif
+                        </div>
+                    </article>
+                @endforeach
+            </div>
         </div>
     @endif
-    <a href="{{ route('app.book') }}" class="inline-block rounded-md bg-teal-700 px-4 py-2 font-semibold text-white">{{ __('booking.book.title') }}</a>
-
-    <div>
-        <h2 class="mb-2 text-lg font-semibold">{{ __('booking.mine.next') }}</h2>
-        @forelse ($upcoming as $booking)
-            <a href="{{ route('app.bookings.show', $booking->publicId) }}" class="mb-2 block rounded-md border border-gray-200 p-3 hover:border-teal-600">
-                <span class="font-semibold">{{ ucfirst(app(\App\Shared\BusinessTime::class)->toLocal($booking->startsAt)->locale(app()->getLocale())->translatedFormat('D d/m H:i')) }}</span>
-                · {{ $booking->serviceName }}
-            </a>
-        @empty
-            <p class="text-gray-700">{{ __('booking.mine.none_upcoming') }}</p>
-        @endforelse
-    </div>
 </section>
