@@ -30,7 +30,7 @@ On GitHub: **Code → Codespaces → Create codespace on main**. The first start
 
 Demo accounts (password `password`): `admin@booking.test`, `instructor@booking.test`, `customer@booking.test`.
 
-In the codespace, emails and SMS are written to `storage/logs/laravel.log`, and two-step verification is off. Both are demo settings in `.devcontainer/docker-compose.yml`, never for production.
+In the codespace, emails and SMS are written to `storage/logs/laravel.log`, and two-step verification is off. Both are demo settings written by `.devcontainer/env.sh`, never for production.
 
 ## Production
 
