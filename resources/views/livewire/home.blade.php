@@ -36,6 +36,25 @@
         </div>
     </div>
 
+    {{-- Progress: gentle, personal, no leaderboards. --}}
+    <div class="grid grid-cols-3 gap-3" aria-label="{{ __('app.home.progress') }}" role="group">
+        <div class="card p-3 text-center sm:p-4">
+            <p class="text-3xl font-extrabold text-brand-600 tabular-nums">{{ $progress->thisMonth }}</p>
+            <p class="mt-1 text-xs font-semibold text-slate-500">{{ __('app.home.this_month') }}</p>
+        </div>
+        <div class="card p-3 text-center sm:p-4">
+            <p class="flex items-center justify-center gap-1 text-3xl font-extrabold text-gold-500 tabular-nums"><x-svg-icon name="bolt" class="size-6" />{{ $progress->weekStreak }}</p>
+            <p class="mt-1 text-xs font-semibold text-slate-500">{{ __('app.home.week_streak') }}</p>
+        </div>
+        <div class="card p-3 text-center sm:p-4">
+            <p class="text-3xl font-extrabold text-ink tabular-nums">{{ $progress->total }}</p>
+            <p class="mt-1 text-xs font-semibold text-slate-500">{{ __('app.home.total') }}</p>
+        </div>
+    </div>
+    @if ($progress->weekStreak >= 2)
+        <p class="-mt-3 text-center text-sm font-semibold text-slate-600">{{ trans_choice('app.home.streak_cheer', $progress->weekStreak, ['count' => $progress->weekStreak]) }}</p>
+    @endif
+
     {{-- Next class. --}}
     <div>
         <div class="mb-3 flex items-center justify-between">
@@ -82,6 +101,17 @@
             </div>
         @endif
     </div>
+
+    @if ($progress->favouriteServiceId !== null)
+        <a href="{{ route('app.book', ['service' => $progress->favouriteServiceId]) }}" class="card-link flex items-center gap-4">
+            <span class="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-gold-100 text-gold-700"><x-svg-icon name="refresh" class="size-6" /></span>
+            <span class="min-w-0 flex-1">
+                <span class="block text-xs font-bold tracking-wide text-slate-500 uppercase">{{ __('app.home.favourite') }}</span>
+                <span class="block truncate text-lg font-bold">{{ $progress->favouriteServiceName }}</span>
+            </span>
+            <span class="btn-secondary shrink-0">{{ __('app.home.book_again') }}</span>
+        </a>
+    @endif
 
     @if ($announcements !== [])
         <div>

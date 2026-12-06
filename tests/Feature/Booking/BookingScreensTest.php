@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Modules\Booking\Contracts\BookingSummaries;
 use App\Modules\Booking\Enums\BookingStatus;
 use App\Modules\Booking\Filament\Resources\BookingResource\Pages\ListBookings;
 use App\Modules\Booking\Livewire\BookClass;
@@ -20,14 +21,15 @@ beforeEach(function (): void {
 });
 
 describe('booking flow', function (): void {
-    it('walks from service to month to time to confirmation', function (): void {
+    it('books from the schedule in three taps: day, class, confirm', function (): void {
         $component = Livewire::actingAs($this->customer)->test(BookClass::class)
+            ->assertSet('date', '2027-03-20')
             ->assertSee($this->session->service->name)
-            ->call('chooseService', $this->session->service_id)
-            ->assertSet('month', '2027-03')
             ->assertViewHas('days', ['2027-03-23' => Availability::AVAILABLE])
             ->call('chooseDate', '2027-03-23')
             ->assertSee('18:30')
+            ->assertSee('19:30')
+            ->assertSee($this->session->instructor->fullName())
             ->assertSee('5 ελεύθερες θέσεις')
             ->call('chooseSession', $this->session->public_id)
             ->assertSee(__('booking.book.confirm_title'))
@@ -39,29 +41,60 @@ describe('booking flow', function (): void {
         expect($booking->user_id)->toBe($this->customer->id)->and(creditsOf($this->customer))->toBe('9.00');
     });
 
-    it('shows full and closed days', function (): void {
+    it('shows every class of the day and filters by class type', function (): void {
+        $other = bookableSession(['starts_at' => '2027-03-23 07:00:00', 'ends_at' => '2027-03-23 08:00:00']);
+
+        Livewire::actingAs($this->customer)->test(BookClass::class, ['date' => '2027-03-23'])
+            ->assertSee($this->session->service->name)
+            ->assertSee($other->service->name)
+            ->call('chooseService', $other->service_id)
+            ->assertSee('09:00')
+            ->assertDontSee('18:30')
+            ->call('chooseService', null)
+            ->assertSee('18:30');
+    });
+
+    it('marks full and closed days in the day strip, and warns when few seats are left', function (): void {
         bookableSession(['capacity' => 0, 'starts_at' => '2027-03-24 16:30:00', 'ends_at' => '2027-03-24 17:30:00'], $this->session->service);
         bookableSession(['status' => 'cancelled', 'starts_at' => '2027-03-25 16:30:00', 'ends_at' => '2027-03-25 17:30:00'], $this->session->service);
+        bookableSession(['capacity' => 2, 'starts_at' => '2027-03-26 16:30:00', 'ends_at' => '2027-03-26 17:30:00'], $this->session->service);
 
-        Livewire::actingAs($this->customer)->test(BookClass::class, ['serviceId' => $this->session->service_id])
+        Livewire::actingAs($this->customer)->test(BookClass::class)
             ->assertViewHas('days', [
                 '2027-03-23' => Availability::AVAILABLE,
                 '2027-03-24' => Availability::FULL,
                 '2027-03-25' => Availability::CLOSED,
-            ]);
+                '2027-03-26' => Availability::AVAILABLE,
+            ])
+            ->call('chooseDate', '2027-03-26')
+            ->assertSee('Μόνο 2 θέσεις!');
+    });
+
+    it('points to the next day with classes when a day is empty', function (): void {
+        Livewire::actingAs($this->customer)->test(BookClass::class)
+            ->assertSee(__('booking.book.no_sessions'))
+            ->assertSee(__('booking.book.next_day_with_classes', ['day' => 'Τρίτη 23/03']));
     });
 
     it('explains why a customer cannot book', function (): void {
         $broke = User::factory()->customer()->create();
 
-        Livewire::actingAs($broke)->test(BookClass::class, ['serviceId' => $this->session->service_id])
-            ->set('date', '2027-03-23')
+        Livewire::actingAs($broke)->test(BookClass::class, ['date' => '2027-03-23'])
             ->call('chooseSession', $this->session->public_id)
             ->assertSee(__('booking.no_membership'))
             ->call('confirm')
             ->assertSet('error', __('booking.no_membership'));
 
         expect(Booking::query()->count())->toBe(0);
+    });
+
+    it('closes the confirmation sheet', function (): void {
+        Livewire::actingAs($this->customer)->test(BookClass::class, ['date' => '2027-03-23'])
+            ->call('chooseSession', $this->session->public_id)
+            ->assertSee(__('booking.book.confirm_title'))
+            ->call('back')
+            ->assertSet('sessionId', null)
+            ->assertDontSee(__('booking.book.confirm'));
     });
 });
 
@@ -142,6 +175,26 @@ describe('my bookings', function (): void {
         book($this->customer, $this->session);
 
         $this->actingAs($this->customer)->get(route('app.home'))->assertOk()->assertSee($this->session->service->name);
+    });
+
+    it('shows progress: classes this month, weeks in a row and the favourite class', function (): void {
+        // Attended on 9/3 and 16/3, booked for 23/3 (still ahead, does not count yet).
+        foreach (['2027-03-09', '2027-03-16'] as $day) {
+            $past = bookableSession(['starts_at' => $day.' 16:30:00', 'ends_at' => $day.' 17:30:00'], $this->session->service);
+            Booking::factory()->create(['user_id' => $this->customer->id, 'class_session_id' => $past->id, 'status' => BookingStatus::Attended]);
+        }
+        book($this->customer, $this->session);
+
+        $progress = app(BookingSummaries::class)->progressFor($this->customer->id, now()->toImmutable(), 'Europe/Athens');
+
+        expect($progress->thisMonth)->toBe(2)
+            ->and($progress->weekStreak)->toBe(2)
+            ->and($progress->total)->toBe(2)
+            ->and($progress->favouriteServiceId)->toBe($this->session->service_id);
+
+        $this->actingAs($this->customer)->get(route('app.home'))
+            ->assertSee(__('app.home.book_again'))
+            ->assertSee(trans_choice('app.home.streak_cheer', 2, ['count' => 2]));
     });
 });
 

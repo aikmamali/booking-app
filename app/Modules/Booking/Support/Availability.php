@@ -13,11 +13,12 @@ use App\Modules\Scheduling\Enums\SessionStatus;
 use App\Modules\Scheduling\Models\ClassSession;
 use App\Shared\BusinessTime;
 use App\Shared\Clock;
+use App\View\Format;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Collection;
 
 /**
- * BK-01: what the customer sees while choosing service → day → time. Read-only; the
+ * BK-01: what the customer sees in the schedule (all classes of a day, or one service). Read-only; the
  * booking itself re-checks everything under a row lock.
  */
 final readonly class Availability
@@ -62,9 +63,9 @@ final readonly class Availability
     }
 
     /**
-     * @return list<array{public_id: string, date: string, time: string, free: int, capacity: int, instructor: string, state: string, mine: bool, waiting: int, my_position: ?int, waitlist_open: bool}>
+     * @return list<array{public_id: string, date: string, time: string, ends: string, free: int, capacity: int, instructor: string, service_id: int, service: string, duration: int, credits: string, state: string, mine: bool, waiting: int, my_position: ?int, waitlist_open: bool}>
      */
-    public function day(Service $service, string $date, ?int $userId = null): array
+    public function day(?Service $service, string $date, ?int $userId = null): array
     {
         $from = CarbonImmutable::parse($date);
 
@@ -72,13 +73,32 @@ final readonly class Availability
     }
 
     /**
-     * @return list<array{public_id: string, date: string, time: string, free: int, capacity: int, instructor: string, state: string, mine: bool, waiting: int, my_position: ?int, waitlist_open: bool}>
+     * The week strip of the schedule: the best state of each day from $from for $days days,
+     * for one service or all of them. Days without classes are left out.
+     *
+     * @return array<string, string>
      */
-    private function slotsBetween(Service $service, CarbonImmutable $fromDate, CarbonImmutable $toDate, ?int $userId = null): array
+    public function strip(?Service $service, string $from, int $days): array
+    {
+        $first = CarbonImmutable::parse($from);
+        $states = [];
+
+        foreach ($this->slotsBetween($service, $first, $first->addDays($days)) as $slot) {
+            $states[$slot['date']] = $this->better($states[$slot['date']] ?? null, $slot['state']);
+        }
+
+        return $states;
+    }
+
+    /**
+     * @return list<array{public_id: string, date: string, time: string, ends: string, free: int, capacity: int, instructor: string, service_id: int, service: string, duration: int, credits: string, state: string, mine: bool, waiting: int, my_position: ?int, waitlist_open: bool}>
+     */
+    private function slotsBetween(?Service $service, CarbonImmutable $fromDate, CarbonImmutable $toDate, ?int $userId = null): array
     {
         $sessions = ClassSession::query()
-            ->with('instructor')
-            ->where('service_id', $service->id)
+            ->with(['instructor', 'service'])
+            ->when($service instanceof Service, fn ($q) => $q->where('service_id', $service?->id))
+            ->whereHas('service', fn ($q) => $q->where('is_active', true))
             ->where('starts_at', '>=', $this->time->toUtc($fromDate->format('Y-m-d'), '00:00'))
             ->where('starts_at', '<', $this->time->toUtc($toDate->format('Y-m-d'), '00:00'))
             ->orderBy('starts_at')
@@ -87,22 +107,30 @@ final readonly class Availability
         $ids = array_map(intval(...), $sessions->modelKeys());
         $taken = $this->takenSeats($ids);
         $mine = $userId === null ? [] : $this->bookedBy($userId, $ids);
-        $policy = EffectivePolicy::for($service, $this->settings);
         $queues = $this->queues($ids, $userId);
+        $policies = [];
+        $policy = function (ClassSession $s) use (&$policies): EffectivePolicy {
+            return $policies[$s->service_id] ??= EffectivePolicy::for($s->service, $this->settings);
+        };
 
         return array_values($sessions->map(fn (ClassSession $s): array => [
             'public_id' => $s->public_id,
             'date' => $this->time->toLocal($s->starts_at)->format('Y-m-d'),
             'time' => $this->time->toLocal($s->starts_at)->format('H:i'),
+            'ends' => $this->time->toLocal($s->ends_at)->format('H:i'),
             'free' => max(0, $s->capacity - ($taken[$s->id] ?? 0)),
             'capacity' => $s->capacity,
             'instructor' => $s->instructor->fullName(),
-            'state' => $this->state($s, $taken[$s->id] ?? 0, $policy),
+            'service_id' => $s->service_id,
+            'service' => $s->service->name,
+            'duration' => $s->service->duration_minutes,
+            'credits' => Format::credits($s->service->credit_cost),
+            'state' => $this->state($s, $taken[$s->id] ?? 0, $policy($s)),
             'mine' => in_array($s->id, $mine, true),
             'waiting' => $queues[$s->id]['size'] ?? 0,
             'my_position' => $queues[$s->id]['mine'] ?? null,
-            'waitlist_open' => $policy->waitlistEnabled
-                && ($queues[$s->id]['size'] ?? 0) < $policy->waitlistMaxSize
+            'waitlist_open' => $policy($s)->waitlistEnabled
+                && ($queues[$s->id]['size'] ?? 0) < $policy($s)->waitlistMaxSize
                 && $this->clock->now()->lt($s->starts_at->subMinutes($this->settings->waitlist_cutoff_minutes)),
         ])->all());
     }
