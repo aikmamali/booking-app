@@ -30,6 +30,7 @@ final class Home extends Component
             'announcements' => $announcements->current(),
             'credits' => array_reduce($active, fn (Credits $sum, MembershipSummary $m): Credits => $sum->add($m->balance), Credits::zero()),
             'nextExpiry' => $active === [] ? null : $active[0]->endsOn,
+            'progress' => $bookings->progressFor((int) auth()->id(), $clock->now(), $time->timezone()),
         ])->title(__('app.home.title'));
     }
 }

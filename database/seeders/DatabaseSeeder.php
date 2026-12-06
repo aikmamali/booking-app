@@ -8,20 +8,26 @@ use App\Modules\Billing\Enums\PaymentMethod;
 use App\Modules\Booking\Actions\BookSession;
 use App\Modules\Booking\Actions\SaveSeason;
 use App\Modules\Booking\Data\BookingRequest;
+use App\Modules\Booking\Enums\BookingSource;
+use App\Modules\Booking\Enums\BookingStatus;
 use App\Modules\Booking\Exceptions\BookingRejected;
+use App\Modules\Booking\Models\Booking;
 use App\Modules\Catalog\Models\Service;
 use App\Modules\Catalog\Models\ServiceCategory;
 use App\Modules\Identity\Models\User;
 use App\Modules\Membership\Actions\SavePackage;
 use App\Modules\Membership\Actions\SellPackage;
+use App\Modules\Membership\Contracts\CreditLedger;
 use App\Modules\Membership\Data\PackageData;
 use App\Modules\Membership\Data\SaleData;
+use App\Modules\Membership\Models\Membership;
 use App\Modules\Scheduling\Actions\GenerateSessions;
 use App\Modules\Scheduling\Enums\Weekday;
 use App\Modules\Scheduling\Models\ClassSession;
 use App\Modules\Scheduling\Models\Schedule;
 use App\Shared\Credits;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Demo data for local and staging (spec section 10.4): 3 services, a weekly schedule and
@@ -66,6 +72,8 @@ final class DatabaseSeeder extends Seeder
 
         $this->packagesAndSales(array_map(fn (Service $s): int => $s->id, $services));
 
+        $this->pastClassesOfDemoCustomer($services);
+
         // A season running now, so fixed seats can be tried (FS-01).
         app(SaveSeason::class)->handle('Demo', now()->startOfMonth()->toDateString(), now()->addMonths(4)->endOfMonth()->toDateString());
     }
@@ -107,6 +115,38 @@ final class DatabaseSeeder extends Seeder
                     // daily limit or full: fine for demo data
                 }
             }
+        }
+    }
+
+    /**
+     * Three weeks of attended classes for customer@booking.test, so the home screen shows
+     * progress (classes this month, weeks in a row, favourite class). Charged through the
+     * ledger like real bookings, so the balance stays consistent.
+     *
+     * @param  list<Service>  $services
+     */
+    private function pastClassesOfDemoCustomer(array $services): void
+    {
+        $customer = User::query()->where('email', 'customer@booking.test')->firstOrFail();
+        $membership = Membership::query()->where('user_id', $customer->id)->firstOrFail();
+        $instructor = User::query()->where('email', 'instructor@booking.test')->firstOrFail();
+        $ledger = app(CreditLedger::class);
+
+        foreach ([3, 10, 12, 17] as $i => $daysAgo) {
+            $service = $services[$i % 2 === 0 ? 2 : 0];
+            $start = now()->subDays($daysAgo)->setTime(16, 30);
+            $session = ClassSession::query()->create([
+                'service_id' => $service->id, 'instructor_id' => $instructor->id, 'starts_at' => $start,
+                'ends_at' => $start->copy()->addMinutes($service->duration_minutes), 'capacity' => $service->default_capacity,
+                'status' => 'scheduled',
+            ]);
+            DB::transaction(function () use ($customer, $session, $membership, $service, $ledger): void {
+                $booking = Booking::query()->create([
+                    'user_id' => $customer->id, 'class_session_id' => $session->id, 'membership_id' => $membership->id,
+                    'status' => BookingStatus::Attended, 'credits_charged' => $service->credit_cost, 'source' => BookingSource::Customer,
+                ]);
+                $ledger->debit($membership->id, $service->credit_cost, $booking->id);
+            });
         }
     }
 

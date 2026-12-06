@@ -214,12 +214,12 @@ describe('screens', function (): void {
 
         Livewire::actingAs($customer)->test(BookClass::class, ['serviceId' => $this->session->service_id])
             ->set('date', '2027-03-23')
-            ->assertSee(__('booking.waitlist.join'))
+            ->assertSee(__('booking.waitlist.join_short'))
             ->assertSee('0 σε αναμονή')
             ->call('joinWaitlist', $this->session->public_id)
             ->assertSee(__('booking.waitlist.your_position', ['position' => 1]))
             ->call('leaveWaitlist', $this->session->public_id)
-            ->assertSee(__('booking.waitlist.join'));
+            ->assertSee(__('booking.waitlist.join_short'));
     });
 
     it('lists offers in my bookings and accepts them', function (): void {

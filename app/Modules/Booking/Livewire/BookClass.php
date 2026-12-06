@@ -26,16 +26,14 @@ use Livewire\Attributes\Url;
 use Livewire\Component;
 
 /**
- * BK-01 / BK-02: service → month calendar → time → confirmation.
+ * BK-01 / BK-02: the schedule. A strip of days, every class of the chosen day (optionally
+ * one service), and a confirmation sheet: three taps from the schedule to a booking.
  */
 #[Layout('components.layouts.app')]
 final class BookClass extends Component
 {
     #[Url(as: 'service')]
     public ?int $serviceId = null;
-
-    #[Url]
-    public ?string $month = null;
 
     #[Url]
     public ?string $date = null;
@@ -48,19 +46,16 @@ final class BookClass extends Component
 
     public function mount(BusinessTime $time): void
     {
-        $this->month ??= substr($time->today(), 0, 7);
+        $this->date ??= $time->today();
     }
 
-    public function chooseService(int $serviceId): void
+    /**
+     * Filters the schedule by service; null shows every class.
+     */
+    public function chooseService(?int $serviceId): void
     {
         $this->serviceId = $serviceId;
-        $this->reset(['date', 'sessionId', 'error']);
-    }
-
-    public function moveMonth(int $delta): void
-    {
-        $this->month = CarbonImmutable::parse($this->month.'-01')->addMonths($delta)->format('Y-m');
-        $this->reset(['date', 'sessionId', 'error']);
+        $this->reset(['sessionId', 'error']);
     }
 
     public function chooseDate(string $date): void
@@ -75,9 +70,14 @@ final class BookClass extends Component
         $this->error = null;
     }
 
+    public function back(): void
+    {
+        $this->reset(['sessionId', 'error']);
+    }
+
     public function joinWaitlist(string $publicId, JoinWaitlist $join): void
     {
-        $session = ClassSession::query()->where('public_id', $publicId)->where('service_id', $this->serviceId)->first();
+        $session = ClassSession::query()->where('public_id', $publicId)->first();
 
         try {
             $join->handle((int) auth()->id(), (int) $session?->id);
@@ -100,16 +100,6 @@ final class BookClass extends Component
             $leave->handle($entry);
             session()->flash('status', __('booking.waitlist.left'));
         }
-    }
-
-    public function back(): void
-    {
-        match (true) {
-            $this->sessionId !== null => $this->sessionId = null,
-            $this->date !== null => $this->date = null,
-            default => $this->serviceId = null,
-        };
-        $this->error = null;
     }
 
     public function confirm(BookSession $book): void
@@ -137,32 +127,45 @@ final class BookClass extends Component
         $this->redirectRoute('app.bookings.show', $booking->public_id);
     }
 
-    public function render(Availability $availability, BusinessTime $time): View
+    public function render(Availability $availability, BusinessTime $time, BookingPolicySettings $settings): View
     {
         $service = $this->serviceId === null ? null : Service::query()->where('is_active', true)->find($this->serviceId);
+        $today = $time->today();
+        $days = max(7, $settings->booking_opens_days_ahead + 1);
 
         return view('livewire.booking.book-class', [
-            'services' => $service === null ? $availability->services() : null,
+            'services' => $availability->services(),
             'service' => $service,
-            'days' => $service !== null && $this->date === null ? $availability->month($service, (string) $this->month) : [],
-            'slots' => $service !== null && $this->date !== null ? $availability->day($service, $this->date, (int) auth()->id()) : [],
-            'monthStart' => CarbonImmutable::parse($this->month.'-01'),
-            'today' => $time->today(),
-            'summary' => $this->summary($service, $time),
+            'strip' => $this->strip($today, $days),
+            'days' => $availability->strip($service, $today, $days),
+            'slots' => $availability->day($service, (string) $this->date, (int) auth()->id()),
+            'today' => $today,
+            'summary' => $this->summary($time),
         ])->title(__('booking.book.title'));
+    }
+
+    /**
+     * @return list<CarbonImmutable>
+     */
+    private function strip(string $today, int $days): array
+    {
+        $first = CarbonImmutable::parse($today);
+
+        return array_map(fn (int $i): CarbonImmutable => $first->addDays($i), range(0, $days - 1));
     }
 
     /**
      * @return array{session: ClassSession, when: CarbonImmutable, cost: string, payable: bool, rejection: ?string, deadline: CarbonImmutable}|null
      */
-    private function summary(?Service $service, BusinessTime $time): ?array
+    private function summary(BusinessTime $time): ?array
     {
         $session = $this->selectedSession();
 
-        if (! $service instanceof Service || ! $session instanceof ClassSession) {
+        if (! $session instanceof ClassSession) {
             return null;
         }
 
+        $service = $session->service;
         $choice = app(MembershipSelector::class)->choose((int) auth()->id(), $service->id, $service->credit_cost, $time->localDate($session->starts_at)->format('Y-m-d'));
         $policy = EffectivePolicy::for($service, app(BookingPolicySettings::class));
 
@@ -181,7 +184,7 @@ final class BookClass extends Component
         return $this->sessionId === null ? null : ClassSession::query()
             ->with(['service', 'instructor'])
             ->where('public_id', $this->sessionId)
-            ->where('service_id', $this->serviceId)
+            ->whereHas('service', fn ($q) => $q->where('is_active', true))
             ->first();
     }
 }
